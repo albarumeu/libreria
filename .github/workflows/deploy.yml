@@ -1,0 +1,40 @@
+name: CI/CD - Libreria
+
+on:
+  push:
+    branches:
+      - [cite_start]master # Se ejecutará cuando hagas push a master [cite: 128]
+
+jobs:
+  build-push-deploy:
+    [cite_start]runs-on: ubuntu-latest [cite: 129]
+    steps:
+      # 1. Descargar el código del repositorio [cite: 130]
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      # 2. Iniciar sesión en Docker Hub usando tus secretos [cite: 130]
+      - name: Iniciar sesión en Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 3. Construir la imagen Docker y subirla a Docker Hub [cite: 130, 131]
+      - name: Construir y subir la imagen
+        uses: docker/build-push-action@v5
+        with:
+          push: true
+          [cite_start]tags: ${{ secrets.DOCKERHUB_USERNAME }}/libreria:latest [cite: 131]
+
+      # 4. Conectarse por SSH a tu Debian y actualizar el contenedor [cite: 131, 132]
+      - name: Desplegar en la máquina Debian
+        run: |
+          echo "${{ secrets.SSH_KEY_B64 }}" | base64 -d > key.pem [cite: 132]
+          chmod 600 key.pem [cite: 132]
+          ssh -i key.pem -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/libreria:latest &&
+            docker stop libreria || true &&
+            docker rm libreria || true &&
+            docker run -d --name libreria -p 80:80 ${{ secrets.DOCKERHUB_USERNAME }}/libreria:latest
+          " [cite: 132, 133]
